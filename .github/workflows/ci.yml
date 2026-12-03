@@ -45,3 +45,21 @@ jobs:
           tags: |
             ghcr.io/m7011e-ev-charge-finder/charge-finder-frontend:${{ github.sha }}
             ghcr.io/m7011e-ev-charge-finder/charge-finder-frontend:latest
+      - name: Checkout infra repo
+        if: github.event_name == 'push'
+        uses: actions/checkout@v4
+        with:
+          repository: m7011e-ev-charge-finder/charge-finder-infra
+          token: ${{ secrets.INFRA_REPO_TOKEN }}
+          path: infra
+          
+      - name: Update frontend image tag in infra repo
+        if: github.event_name == 'push'
+        working-directory: infra
+        run: |
+          sed -i "/name: image.tag/{n;s/value: .*/value: ${{ github.sha }}/}" argocd/apps/frontend-app.yaml
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add argocd/apps/frontend-app.yaml
+          git diff --cached --quiet || git commit -m "Deploy frontend ${{ github.sha }}"
+          git push origin main
