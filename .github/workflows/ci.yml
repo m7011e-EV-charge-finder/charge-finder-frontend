@@ -45,19 +45,31 @@ jobs:
           tags: |
             ghcr.io/m7011e-ev-charge-finder/charge-finder-frontend:${{ github.sha }}
             ghcr.io/m7011e-ev-charge-finder/charge-finder-frontend:latest
+      - name: Generate infra app token
+        if: github.event_name == 'push'
+        id: app-token
+        uses: actions/create-github-app-token@v3
+        with:
+          client-id: ${{ secrets.APP_CLIENT_ID }}
+          private-key: ${{ secrets.APP_PRIVATE_KEY }}
+          owner: m7011e-EV-charge-finder
+          repositories: charge-finder-infra
+          permission-contents: write
+          permission-pull-requests: write
+      
       - name: Checkout infra repo
         if: github.event_name == 'push'
         uses: actions/checkout@v4
         with:
-          repository: m7011e-ev-charge-finder/charge-finder-infra
-          token: ${{ secrets.INFRA_REPO_TOKEN }}
+          repository: m7011e-EV-charge-finder/charge-finder-infra
+          token: ${{ steps.app-token.outputs.token }}
           path: infra
-          
+      
       - name: Update frontend image tag in infra repo
         if: github.event_name == 'push'
         working-directory: infra
         env:
-          GH_TOKEN: ${{ secrets.INFRA_REPO_TOKEN }}
+          GH_TOKEN: ${{ steps.app-token.outputs.token }}
         run: |
           BRANCH="deploy/frontend-${{ github.sha }}"
           git checkout -b "$BRANCH"
