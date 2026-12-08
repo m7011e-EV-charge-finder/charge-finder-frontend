@@ -3,8 +3,18 @@ name: CI - Build and Push Frontend
 on:
   push:
     branches: ["main"]
+    paths-ignore:
+      - "**.md"
+      - "docs/**"
   pull_request:
     branches: ["main"]
+    paths-ignore:
+      - "**.md"
+      - "docs/**"
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 permissions:
   contents: read
@@ -23,9 +33,10 @@ jobs:
           node-version: 22
           cache: npm
 
-      - name: Install & Build
+      - name: Install, Lint & Build
         run: |
           npm ci
+          npm run lint
           npm run build
 
       - name: Log in to GHCR
@@ -56,7 +67,7 @@ jobs:
           repositories: charge-finder-infra
           permission-contents: write
           permission-pull-requests: write
-      
+
       - name: Checkout infra repo
         if: github.event_name == 'push'
         uses: actions/checkout@v4
@@ -64,7 +75,7 @@ jobs:
           repository: m7011e-EV-charge-finder/charge-finder-infra
           token: ${{ steps.app-token.outputs.token }}
           path: infra
-      
+
       - name: Update frontend image tag in infra repo
         if: github.event_name == 'push'
         working-directory: infra
@@ -79,6 +90,12 @@ jobs:
           git add argocd/apps/frontend-app.yaml
           if ! git diff --cached --quiet; then
             git commit -m "Deploy frontend ${{ github.sha }}"
-            git push origin "$BRANCH"
-            gh pr create --base main --head "$BRANCH" --title "Deploy frontend ${{ github.sha }}" --body "Automated image tag update from charge-finder-frontend."
+            git push -u origin "$BRANCH"
+            if gh pr list --base main --head "$BRANCH" --state open --json number --jq 'length' | grep -q '^0$'; then
+              gh pr create \
+                --base main \
+                --head "$BRANCH" \
+                --title "Deploy frontend ${{ github.sha::7 }}" \
+                --body "Automated image tag update from \`charge-finder-frontend\` commit \`${{ github.sha }}\`."
+            fi
           fi
