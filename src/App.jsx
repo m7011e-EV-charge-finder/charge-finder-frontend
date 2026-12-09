@@ -1,27 +1,220 @@
+import { useState } from 'react';
+import './App.css';
 import { useAuth } from './auth/AuthContext.js';
+import { useChargers } from './chargers/useChargers.js';
+import { reverseGeocodeCity } from './chargers/geocode.js';
+import { SearchControls } from './chargers/SearchControls.jsx';
+import { ChargerCard } from './chargers/ChargerCard.jsx';
+import { ChargerMap } from './chargers/ChargerMap.jsx';
+
+const PAGE_SIZE = 24;
 
 export default function App() {
   const { initialized, authenticated, user, login, logout } = useAuth();
 
-  return (
-    <main style={{ fontFamily: 'sans-serif', padding: '2rem' }}>
-      <h1>Charge Finder</h1>
-      <p>Browse EV chargers without signing in.</p>
+  const [city, setCity] = useState('');
+  const [connector, setConnector] = useState('');
+  const [minPower, setMinPower] = useState(0);
+  const [offset, setOffset] = useState(0);
+  const [selectedStation, setSelectedStation] = useState(null);
+  const [locating, setLocating] = useState(false);
+  const [geoError, setGeoError] = useState('');
 
-      {!initialized ? (
-        <p>Checking session...</p>
-      ) : authenticated ? (
+  const { chargers, total, loading, error } = useChargers({
+    city,
+    connector,
+    minPower,
+    limit: PAGE_SIZE,
+    offset,
+  });
+
+  function updateSearch(fn) {
+    fn();
+    setOffset(0);
+    setSelectedStation(null);
+  }
+
+  function handleFindMe() {
+    if (!navigator.geolocation) {
+      setGeoError('Geolocation is not supported by your browser.');
+      return;
+    }
+
+    setLocating(true);
+    setGeoError('');
+
+    navigator.geolocation.getCurrentPosition(
+      async (pos) => {
+        try {
+          const detectedCity = await reverseGeocodeCity(
+            pos.coords.latitude,
+            pos.coords.longitude
+          );
+          if (detectedCity) {
+            updateSearch(() => setCity(detectedCity));
+          } else {
+            setGeoError('Could not match your location to a city.');
+          }
+        } catch (err) {
+          setGeoError(err.message || 'Location lookup failed.');
+        } finally {
+          setLocating(false);
+        }
+      },
+      (err) => {
+        setGeoError(err.message || 'Location permission denied.');
+        setLocating(false);
+      },
+      { timeout: 10000 }
+    );
+  }
+
+  function handleSelectOnMap(station) {
+    setSelectedStation(station);
+  }
+
+  const hasPrev = offset > 0;
+  const hasNext = offset + PAGE_SIZE < total;
+
+  return (
+    <div className="app-shell">
+      <header className="top-bar">
         <div>
-          <p>Signed in as <strong>{user?.username}</strong></p>
-          <button type="button" onClick={logout}>
-            Sign out
-          </button>
+          <h1 className="app-title">Charge Finder</h1>
+          <p className="app-subtitle">Browse EV charging stations — no account required</p>
         </div>
-      ) : (
-        <button type="button" onClick={login}>
-          Sign in
-        </button>
-      )}
-    </main>
+
+        <div className="auth-bar">
+          {!initialized ? (
+            <span className="muted">Checking session...</span>
+          ) : authenticated ? (
+            <>
+              <span className="user-badge">{user?.username}</span>
+              <button type="button" className="btn btn-secondary" onClick={logout}>
+                Sign out
+              </button>
+            </>
+          ) : (
+            <button type="button" className="btn btn-primary" onClick={login}>
+              Sign in
+            </button>
+          )}
+        </div>
+      </header>
+
+      <main className="main-content">
+        <SearchControls
+          city={city}
+          onCitySubmit={(val) => updateSearch(() => setCity(val))}
+          connector={connector}
+          onConnectorChange={(val) => updateSearch(() => setConnector(val))}
+          minPower={minPower}
+          onMinPowerChange={(val) => updateSearch(() => setMinPower(val))}
+          onClearFilters={() =>
+            updateSearch(() => {
+              setConnector('');
+              setMinPower(0);
+            })
+          }
+          onFindMe={handleFindMe}
+          locating={locating}
+        />
+
+        {geoError && <p className="status-banner error">{geoError}</p>}
+        {error && <p className="status-banner error">{error}</p>}
+
+        {selectedStation && (
+          <div
+            className="map-modal-backdrop"
+            role="dialog"
+            aria-modal="true"
+            aria-label={`Map for ${selectedStation.name}`}
+            onClick={() => setSelectedStation(null)}
+          >
+            <div className="map-modal" onClick={(e) => e.stopPropagation()}>
+              <div className="map-modal-header">
+                <div>
+                  <h3>{selectedStation.name}</h3>
+                  <p className="card-subtitle">
+                    {[selectedStation.street, selectedStation.zipcode, selectedStation.city]
+                      .filter(Boolean)
+                      .join(', ')}
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  className="map-close-btn"
+                  onClick={() => setSelectedStation(null)}
+                  aria-label="Close map"
+                >
+                  &times;
+                </button>
+              </div>
+
+              <ChargerMap chargers={[selectedStation]} selectedStation={selectedStation} />
+            </div>
+          </div>
+        )}
+
+        <section aria-live="polite">
+          {!city.trim() ? (
+            <p className="empty-state">
+              Enter a city or click <strong>Find me</strong> to search for charging stations.
+            </p>
+          ) : (
+            <>
+              <div className="results-header">
+                <h2>
+                  {loading
+                    ? 'Loading stations...'
+                    : `${total} station${total === 1 ? '' : 's'} in ${city.trim()}`}
+                </h2>
+              </div>
+
+              {!loading && chargers.length === 0 ? (
+                <p className="empty-state">
+                  No charging stations matched your search. Try another city or reset filters.
+                </p>
+              ) : (
+                <div className="cards-grid">
+                  {chargers.map((station) => (
+                    <ChargerCard
+                      key={station.id}
+                      station={station}
+                      isSelected={selectedStation?.id === station.id}
+                      onSelectOnMap={handleSelectOnMap}
+                    />
+                  ))}
+                </div>
+              )}
+
+              {(hasPrev || hasNext) && (
+                <div className="pagination">
+                  <button
+                    type="button"
+                    className="btn btn-secondary"
+                    disabled={!hasPrev || loading}
+                    onClick={() => setOffset((o) => Math.max(0, o - PAGE_SIZE))}
+                  >
+                    Previous
+                  </button>
+                  <span className="muted">
+                    Showing {offset + 1}–{Math.min(offset + PAGE_SIZE, total)} of {total}
+                  </span>
+                  <button
+                    type="button"
+                    className="btn btn-secondary"
+                    disabled={!hasNext || loading}
+                    onClick={() => setOffset((o) => o + PAGE_SIZE)}
+                  >
+                    Next
+                  </button>
+                </div>
+              )}
+            </>
+          )}
+        </section>
+      </main>
+    </div>
   );
 }
