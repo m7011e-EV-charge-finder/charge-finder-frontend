@@ -1,0 +1,52 @@
+export function ChargerCard({ station, isSelected, onSelectOnMap }) {
+  const coords = station.location?.coordinates;
+  const hasCoords =
+    Array.isArray(coords) &&
+    coords.length === 2 &&
+    Number.isFinite(coords[0]) &&
+    Number.isFinite(coords[1]);
+
+  const addressLine = [station.street, station.zipcode, station.city]
+    .filter(Boolean)
+    .join(', ');
+
+  return (
+    <article className={`charger-card ${isSelected ? 'selected' : ''}`}>
+      <div className="card-header">
+        <div>
+          <h3>{station.name}</h3>
+          <p className="card-subtitle">{addressLine || 'Address unavailable'}</p>
+        </div>
+        {station.maxPowerKw > 0 && (
+          <span className="power-badge">{station.maxPowerKw} kW</span>
+        )}
+      </div>
+
+      <p className="card-meta">
+        Charging points: <strong>{station.numberOfPoints || 'Unknown'}</strong>
+      </p>
+
+      {station.connectors?.length > 0 && (
+        <div className="connector-tags">
+          {station.connectors.map((conn) => (
+            <span key={`${station.id}-${conn}`} className="tag">
+              {conn}
+            </span>
+          ))}
+        </div>
+      )}
+
+      {hasCoords && (
+        <div className="card-actions">
+          <button
+            type="button"
+            className="btn btn-secondary btn-sm"
+            onClick={() => onSelectOnMap(station)}
+          >
+            Show on map
+          </button>
+        </div>
+      )}
+    </article>
+  );
+}
