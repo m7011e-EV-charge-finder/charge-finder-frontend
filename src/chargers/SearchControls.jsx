@@ -77,9 +77,7 @@ export function SearchControls({
       submitCity('');
       return;
     }
-    const exactMatch = cities.find(
-      (c) => c.toLowerCase() === trimmed.toLowerCase()
-    );
+    const exactMatch = cities.find((c) => c.toLowerCase() === trimmed.toLowerCase());
     const resolvedCity = exactMatch || suggestions[0] || trimmed;
     submitCity(resolvedCity);
   }
@@ -106,7 +104,6 @@ export function SearchControls({
               setOpenSuggestions(true);
             }}
             onBlur={() => {
-              setIsEditingQuery(false);
               setTimeout(() => setOpenSuggestions(false), 150);
             }}
             aria-label="Search by city"
@@ -136,7 +133,10 @@ export function SearchControls({
         <button
           type="button"
           className="btn btn-secondary"
-          onClick={onFindMe}
+          onClick={() => {
+            setIsEditingQuery(false);
+            onFindMe();
+          }}
           disabled={locating}
         >
           {locating ? 'Locating...' : 'Find me'}
