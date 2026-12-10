@@ -1,6 +1,38 @@
 import { useEffect, useState } from 'react';
 
-export function useChargers({ city, connector, minPower, limit = 24, offset = 0 }) {
+export function useChargerFacets() {
+  const [facets, setFacets] = useState({
+    cities: [],
+    connectors: [],
+    paymentMethods: [],
+  });
+
+  useEffect(() => {
+    const controller = new AbortController();
+
+    fetch('/api/chargers/facets', { signal: controller.signal })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (!data) return;
+        setFacets({
+          cities: Array.isArray(data.cities) ? data.cities : [],
+          connectors: Array.isArray(data.connectors) ? data.connectors : [],
+          paymentMethods: Array.isArray(data.paymentMethods) ? data.paymentMethods : [],
+        });
+      })
+      .catch((err) => {
+        if (err.name !== 'AbortError') {
+          console.warn('Could not load charger facets:', err.message);
+        }
+      });
+
+    return () => controller.abort();
+  }, []);
+
+  return facets;
+}
+
+export function useChargers({ city, connector, minPower, minStalls, open24h, payment, companyOnly, limit = 24, offset = 0 }) {
   const trimmedCity = city.trim();
   const hasCity = Boolean(trimmedCity);
 
@@ -8,6 +40,10 @@ export function useChargers({ city, connector, minPower, limit = 24, offset = 0 
   if (hasCity) params.set('city', trimmedCity);
   if (connector) params.set('connector', connector);
   if (minPower > 0) params.set('minPower', String(minPower));
+  if (minStalls > 0) params.set('minStalls', String(minStalls));
+  if (open24h) params.set('open24h', 'true');
+  if (payment) params.set('payment', payment);
+  if (companyOnly) params.set('companyOnly', 'true');
   params.set('limit', String(limit));
   params.set('offset', String(offset));
   const queryString = params.toString();

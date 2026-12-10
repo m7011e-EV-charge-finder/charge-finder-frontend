@@ -24,13 +24,21 @@ export function ChargerCard({ station, isSelected, onSelectOnMap }) {
 
       <p className="card-meta">
         Charging points: <strong>{station.numberOfPoints || 'Unknown'}</strong>
+        {station.open24h === true && ' · Open 24/7'}
+        {station.open24h === false && ' · Limited hours'}
+        {station.isCompanyOnly && ' · Company only'}
       </p>
 
-      {station.connectors?.length > 0 && (
+      {(station.connectors?.length > 0 || station.paymentMethods?.length > 0) && (
         <div className="connector-tags">
-          {station.connectors.map((conn) => (
+          {station.connectors?.map((conn) => (
             <span key={`${station.id}-${conn}`} className="tag">
               {conn}
+            </span>
+          ))}
+          {station.paymentMethods?.map((method) => (
+            <span key={`${station.id}-pay-${method}`} className="tag tag-muted">
+              {method}
             </span>
           ))}
         </div>
