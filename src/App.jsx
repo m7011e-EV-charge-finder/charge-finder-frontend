@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import './App.css';
 import { useAuth } from './auth/AuthContext.js';
-import { useChargers } from './chargers/useChargers.js';
+import { useChargers, useChargerFacets } from './chargers/useChargers.js';
 import { reverseGeocodeCity } from './chargers/geocode.js';
 import { SearchControls } from './chargers/SearchControls.jsx';
 import { ChargerCard } from './chargers/ChargerCard.jsx';
@@ -16,6 +16,14 @@ export default function App() {
   const [connector, setConnector] = useState('');
   const [minPower, setMinPower] = useState(0);
   const [offset, setOffset] = useState(0);
+
+  const [minStalls, setMinStalls] = useState(0);
+  const [open24h, setOpen24h] = useState(false);
+  const [payment, setPayment] = useState('');
+  const [companyOnly, setCompanyOnly] = useState(false);
+
+  const { cities, connectors, paymentMethods } = useChargerFacets();
+
   const [selectedStation, setSelectedStation] = useState(null);
   const [locating, setLocating] = useState(false);
   const [geoError, setGeoError] = useState('');
@@ -24,6 +32,10 @@ export default function App() {
     city,
     connector,
     minPower,
+    minStalls,
+    open24h,
+    payment,
+    companyOnly,
     limit: PAGE_SIZE,
     offset,
   });
@@ -106,14 +118,29 @@ export default function App() {
         <SearchControls
           city={city}
           onCitySubmit={(val) => updateSearch(() => setCity(val))}
+          cities={cities}
+          connectors={connectors}
+          paymentMethods={paymentMethods}
           connector={connector}
           onConnectorChange={(val) => updateSearch(() => setConnector(val))}
           minPower={minPower}
           onMinPowerChange={(val) => updateSearch(() => setMinPower(val))}
+          minStalls={minStalls}
+          onMinStallsChange={(val) => updateSearch(() => setMinStalls(val))}
+          open24h={open24h}
+          onOpen24hChange={(val) => updateSearch(() => setOpen24h(val))}
+          payment={payment}
+          onPaymentChange={(val) => updateSearch(() => setPayment(val))}
+          companyOnly={companyOnly}
+          onCompanyOnlyChange={(val) => updateSearch(() => setCompanyOnly(val))}
           onClearFilters={() =>
             updateSearch(() => {
               setConnector('');
               setMinPower(0);
+              setMinStalls(0);
+              setOpen24h(false);
+              setPayment('');
+              setCompanyOnly(false);
             })
           }
           onFindMe={handleFindMe}
