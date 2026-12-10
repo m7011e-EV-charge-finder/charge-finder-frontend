@@ -72,7 +72,16 @@ export function SearchControls({
 
   function handleSubmit(e) {
     e.preventDefault();
-    submitCity(query);
+    const trimmed = query.trim();
+    if (!trimmed) {
+      submitCity('');
+      return;
+    }
+    const exactMatch = cities.find(
+      (c) => c.toLowerCase() === trimmed.toLowerCase()
+    );
+    const resolvedCity = exactMatch || suggestions[0] || trimmed;
+    submitCity(resolvedCity);
   }
 
   return (
