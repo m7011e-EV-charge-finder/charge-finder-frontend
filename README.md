@@ -1,16 +1,28 @@
-# React + Vite
+# Charge Finder — Frontend (`charge-finder-frontend`)
 
-This template provides a minimal setup to get React working in Vite with HMR and some Oxlint rules.
+React 19 + Vite 8 single-page application for searching, filtering, and viewing Swedish EV charging stations on an interactive Leaflet map. Served in production by Nginx behind Traefik Ingress.
 
-Currently, two official plugins are available:
+## Key Features
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+- **Account-Free Browsing:** Search by city (with autocomplete powered by `/api/chargers/facets`) and filter by connector type, minimum power (kW), minimum stalls, payment method, 24/7 availability, and company-only access.
+- **Interactive Map:** Renders station markers using Leaflet and OpenStreetMap tiles.
+- **Optional Authentication:** Integrates `keycloak-js` (OIDC Authorization Code Flow with PKCE `S256` and silent `check-sso`) for sign-in/sign-out without blocking public charger search.
 
-## React Compiler
+## Security — XSS Prevention (`REQ21`)
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+- **React JSX Auto-Escaping:** All station metadata (names, street addresses, cities, connector tags, payment methods) and error messages are rendered through standard JSX text interpolation in `App.jsx`, `ChargerCard.jsx`, and `SearchControls.jsx`. `dangerouslySetInnerHTML` is never used.
+- **Safe Imperative DOM Construction:** In `src/chargers/ChargerMap.jsx`, Leaflet marker popups are built by `buildPopupContent()` using `document.createElement()` and `.textContent` instead of interpolating station fields into raw HTML strings, eliminating DOM-based XSS vectors from external NOBIL data.
 
-## Expanding the Oxlint configuration
+## Privacy & Geolocation Flow (`REQ24`, `REQ25`, `REQ26`)
 
-If you are developing a production application, we recommend using TypeScript with type-aware lint rules enabled. Check out the [TS template](https://github.com/vitejs/vite/tree/main/packages/create-vite/template-react-ts) for information on how to integrate TypeScript and Oxlint's TypeScript related rules in your project.
+- **Explicit Consent:** Clicking **Find me** invokes `navigator.geolocation.getCurrentPosition()` in `src/App.jsx`, triggering the browser's native location permission prompt. Location is never requested on page load.
+- **Client-Side Reverse Geocoding (Data Minimization):** Coordinates stay in the browser—`reverseGeocodeCity()` (`src/chargers/geocode.js`) queries OpenStreetMap's Nominatim API directly from the client to resolve a city name, and only that city string is sent to `/api/chargers?city=...`. Raw GPS coordinates are never transmitted to or stored by the Charge Finder backend.
+
+## Local Development
+
+```bash
+npm ci
+npm run dev      # Starts Vite dev server (proxies /api/chargers -> http://localhost:3000)
+npm run lint     # Runs Oxlint
+npm run build    # Production build to dist/
+```
