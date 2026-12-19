@@ -7,6 +7,8 @@ export default defineConfig({
   server: {
     proxy: {
       '/api/chargers': 'http://localhost:3000',
+      // run the user service with PORT=3001 (3000 is taken by the charger service)
+      '/api/users': 'http://localhost:3001',
     },
   },
 })
