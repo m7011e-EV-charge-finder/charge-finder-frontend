@@ -1,7 +1,10 @@
 import { useEffect, useState } from 'react';
 import { useAuth } from '../auth/AuthContext.js';
 import { useUserApi } from './useUserApi.js';
+import { formatMinPower } from './format.js';
 import './profile.css';
+
+const EMPTY_VEHICLE = { name: '', connectorType: '', minPowerKw: '' };
 
 export function ProfilePage({
   connectors = [],
@@ -10,19 +13,20 @@ export function ProfilePage({
   onBack,
   onUseVehicle,
 }) {
-  const { user: authUser } = useAuth();
+  const { user: authUser, changePassword, manageAccount, deleteAccount } = useAuth();
   const api = useUserApi();
 
   const [profile, setProfile] = useState(null);
   const [vehicles, setVehicles] = useState([]);
   const [error, setError] = useState('');
+  const [notice, setNotice] = useState('');
   const [saved, setSaved] = useState(false);
+  const [vehicleForm, setVehicleForm] = useState(EMPTY_VEHICLE);
 
-  const [vehicleForm, setVehicleForm] = useState({
-    name: '',
-    connectorType: '',
-    minPowerKw: 0,
-  });
+  // Danger zone: which confirmation panel is open ('data' | 'account' | null)
+  const [confirm, setConfirm] = useState(null);
+  const [confirmText, setConfirmText] = useState('');
+  const [busy, setBusy] = useState(false);
 
   useEffect(() => {
     let active = true;
@@ -40,6 +44,7 @@ export function ProfilePage({
 
   async function run(action) {
     setError('');
+    setNotice('');
     try {
       await action();
     } catch (err) {
@@ -56,14 +61,19 @@ export function ProfilePage({
 
   const addVehicle = (e) => {
     e.preventDefault();
+    const name = vehicleForm.name.trim();
+    if (!name) {
+      setError('Please give your vehicle a name.');
+      return;
+    }
     run(async () => {
       const vehicle = await api.addVehicle({
-        name: vehicleForm.name.trim() || null,
+        name,
         connectorType: vehicleForm.connectorType,
         minPowerKw: Number(vehicleForm.minPowerKw) || 0,
       });
       setVehicles((prev) => [vehicle, ...prev]);
-      setVehicleForm({ name: '', connectorType: '', minPowerKw: 0 });
+      setVehicleForm(EMPTY_VEHICLE);
     });
   };
 
@@ -72,6 +82,42 @@ export function ProfilePage({
       await api.deleteVehicle(id);
       setVehicles((prev) => prev.filter((v) => v.id !== id));
     });
+
+  function openConfirm(kind) {
+    setConfirm(kind);
+    setConfirmText('');
+    setError('');
+    setNotice('');
+  }
+
+  // Deletes vehicles, favourites and the payment preference. The login stays.
+  async function deleteMyData() {
+    setBusy(true);
+    await run(async () => {
+      await api.deleteMyData();
+      setVehicles([]);
+      setProfile((p) => ({ ...p, preferredPayment: null }));
+      favourites.reset();
+      setConfirm(null);
+      setNotice('Your saved data has been deleted.');
+    });
+    setBusy(false);
+  }
+
+  // Data first (while the token is still valid), then hand over to Keycloak,
+  // which asks for a final confirmation and removes the login.
+  async function deleteMyAccount() {
+    setBusy(true);
+    setError('');
+    try {
+      await api.deleteMyData();
+      favourites.reset();
+      deleteAccount(); // redirects to Keycloak
+    } catch (err) {
+      setError(err.message);
+      setBusy(false);
+    }
+  }
 
   if (!profile && !error) return <p className="muted">Loading profile...</p>;
 
@@ -85,6 +131,24 @@ export function ProfilePage({
       </div>
 
       {error && <p className="status-banner error">{error}</p>}
+      {notice && <p className="status-banner">{notice}</p>}
+
+      <section className="profile-section">
+        <h2>Account</h2>
+        <p className="muted">
+          Signed in as <strong>{authUser?.username}</strong>
+          {authUser?.email && <> · {authUser.email}</>}
+        </p>
+        <div className="profile-row">
+          <button type="button" className="btn btn-secondary btn-sm" onClick={changePassword}>
+            Change password
+          </button>
+          <button type="button" className="btn btn-secondary btn-sm" onClick={manageAccount}>
+            Change email / account settings
+          </button>
+        </div>
+        <p className="muted">These open our login service, where you may be asked to sign in again.</p>
+      </section>
 
       {profile && (
         <>
@@ -119,9 +183,10 @@ export function ProfilePage({
               <ul className="profile-list">
                 {vehicles.map((v) => (
                   <li key={v.id}>
-                    <span>
-                      <strong>{v.name || 'Unnamed vehicle'}</strong> · {v.connectorType}
-                      {v.minPowerKw > 0 && ` · ${v.minPowerKw}+ kW`}
+                    <span className="vehicle-title">
+                      <strong>{v.name || 'Unnamed vehicle'}</strong>
+                      <span className="chip">{v.connectorType}</span>
+                      <span className="chip">{formatMinPower(v.minPowerKw)}</span>
                     </span>
                     <span className="profile-row">
                       <button
@@ -129,7 +194,8 @@ export function ProfilePage({
                         className="btn btn-primary btn-sm"
                         onClick={() => onUseVehicle(v, profile.preferredPayment)}
                       >
-                        Search with this{profile.preferredPayment ? ` + ${profile.preferredPayment}` : ''}
+                        Search with this
+                        {profile.preferredPayment ? ` + ${profile.preferredPayment}` : ''}
                       </button>
                       <button
                         type="button"
@@ -144,34 +210,52 @@ export function ProfilePage({
               </ul>
             )}
 
-            <form className="profile-row" onSubmit={addVehicle}>
-              <input
-                placeholder="Name (optional)"
-                maxLength={100}
-                value={vehicleForm.name}
-                onChange={(e) => setVehicleForm({ ...vehicleForm, name: e.target.value })}
-              />
-              <select
-                required
-                value={vehicleForm.connectorType}
-                onChange={(e) => setVehicleForm({ ...vehicleForm, connectorType: e.target.value })}
-              >
-                <option value="">Connector…</option>
-                {connectors.map((c) => (
-                  <option key={c} value={c}>
-                    {c}
-                  </option>
-                ))}
-              </select>
-              <input
-                type="number"
-                min="0"
-                max="1000"
-                aria-label="Minimum power (kW)"
-                placeholder="Min kW"
-                value={vehicleForm.minPowerKw}
-                onChange={(e) => setVehicleForm({ ...vehicleForm, minPowerKw: e.target.value })}
-              />
+            <form className="vehicle-form" onSubmit={addVehicle}>
+              <label className="field">
+                Name
+                <input
+                  required
+                  maxLength={100}
+                  placeholder="e.g. Polestar 2"
+                  value={vehicleForm.name}
+                  onChange={(e) => setVehicleForm({ ...vehicleForm, name: e.target.value })}
+                />
+              </label>
+              <label className="field">
+                Connector
+                <select
+                  required
+                  value={vehicleForm.connectorType}
+                  onChange={(e) =>
+                    setVehicleForm({ ...vehicleForm, connectorType: e.target.value })
+                  }
+                >
+                  <option value="">Choose…</option>
+                  {connectors.map((c) => (
+                    <option key={c} value={c}>
+                      {c}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label className="field">
+                Minimum power
+                <span className="input-suffix">
+                  <input
+                    type="number"
+                    inputMode="decimal"
+                    min="0"
+                    max="1000"
+                    step="any"
+                    placeholder="0 = any"
+                    value={vehicleForm.minPowerKw}
+                    onChange={(e) =>
+                      setVehicleForm({ ...vehicleForm, minPowerKw: e.target.value })
+                    }
+                  />
+                  <span>kW</span>
+                </span>
+              </label>
               <button type="submit" className="btn btn-primary btn-sm">
                 Add vehicle
               </button>
@@ -203,6 +287,100 @@ export function ProfilePage({
           </section>
         </>
       )}
+
+      <section className="profile-section danger-zone">
+        <h2>Delete data and account</h2>
+
+        <div className="danger-item">
+          <div>
+            <h3>Delete my data</h3>
+            <p className="muted">
+              Removes your saved vehicles, favourite chargers and payment preference. You keep
+              your account and can keep using the app.
+            </p>
+          </div>
+          <button
+            type="button"
+            className="btn btn-secondary btn-sm"
+            disabled={busy}
+            onClick={() => openConfirm('data')}
+          >
+            Delete my data…
+          </button>
+        </div>
+
+        {confirm === 'data' && (
+          <div className="danger-confirm">
+            <p>
+              Delete all your saved vehicles, favourites and your payment preference? This cannot
+              be undone.
+            </p>
+            <div className="profile-row">
+              <button type="button" className="btn-danger" disabled={busy} onClick={deleteMyData}>
+                {busy ? 'Deleting…' : 'Yes, delete my data'}
+              </button>
+              <button
+                type="button"
+                className="btn btn-secondary btn-sm"
+                disabled={busy}
+                onClick={() => setConfirm(null)}
+              >
+                Cancel
+              </button>
+            </div>
+          </div>
+        )}
+
+        <div className="danger-item">
+          <div>
+            <h3>Delete my account</h3>
+            <p className="muted">
+              Deletes your saved data and then your login. You will be asked to confirm once more
+              on the login page.
+            </p>
+          </div>
+          <button
+            type="button"
+            className="btn btn-secondary btn-sm"
+            disabled={busy}
+            onClick={() => openConfirm('account')}
+          >
+            Delete my account…
+          </button>
+        </div>
+
+        {confirm === 'account' && (
+          <div className="danger-confirm">
+            <p>
+              This permanently deletes your account and all your data. Type <strong>DELETE</strong>{' '}
+              to continue.
+            </p>
+            <div className="profile-row">
+              <input
+                aria-label="Type DELETE to confirm"
+                value={confirmText}
+                onChange={(e) => setConfirmText(e.target.value)}
+              />
+              <button
+                type="button"
+                className="btn-danger"
+                disabled={busy || confirmText !== 'DELETE'}
+                onClick={deleteMyAccount}
+              >
+                {busy ? 'Deleting…' : 'Delete my account'}
+              </button>
+              <button
+                type="button"
+                className="btn btn-secondary btn-sm"
+                disabled={busy}
+                onClick={() => setConfirm(null)}
+              >
+                Cancel
+              </button>
+            </div>
+          </div>
+        )}
+      </section>
     </>
   );
 }
