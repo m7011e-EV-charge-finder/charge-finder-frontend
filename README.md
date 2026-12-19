@@ -7,6 +7,7 @@ React 19 + Vite 8 single-page application for searching, filtering, and viewing 
 - **Account-Free Browsing:** Search by city (with autocomplete powered by `/api/chargers/facets`) and filter by connector type, minimum power (kW), minimum stalls, payment method, 24/7 availability, and company-only access.
 - **Interactive Map:** Renders station markers using Leaflet and OpenStreetMap tiles.
 - **Optional Authentication:** Integrates `keycloak-js` (OIDC Authorization Code Flow with PKCE `S256` and silent `check-sso`) for sign-in/sign-out without blocking public charger search.
+- **User Profile & Preferences:** When signed in, users can manage their preferred payment method, save/edit EV vehicles, bookmark favourite stations, and permanently delete their saved data or Keycloak account via `user-service` (`/api/users`).
 
 ## Security — XSS Prevention
 
