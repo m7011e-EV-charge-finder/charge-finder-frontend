@@ -10,6 +10,7 @@ export function ProfilePage({
   connectors = [],
   paymentMethods = [],
   favourites,
+  stationsById = {},
   onBack,
   onUseVehicle,
 }) {
@@ -22,6 +23,8 @@ export function ProfilePage({
   const [notice, setNotice] = useState('');
   const [saved, setSaved] = useState(false);
   const [vehicleForm, setVehicleForm] = useState(EMPTY_VEHICLE);
+  const [editingVehicleId, setEditingVehicleId] = useState(null);
+  const [editForm, setEditForm] = useState(EMPTY_VEHICLE);
 
   // Danger zone: which confirmation panel is open ('data' | 'account' | null)
   const [confirm, setConfirm] = useState(null);
@@ -74,6 +77,55 @@ export function ProfilePage({
       });
       setVehicles((prev) => [vehicle, ...prev]);
       setVehicleForm(EMPTY_VEHICLE);
+    });
+  };
+
+  function startEditVehicle(v) {
+    setError('');
+    setEditingVehicleId(v.id);
+    setEditForm({
+      name: v.name ?? '',
+      connectorType: v.connectorType ?? '',
+      minPowerKw: String(v.minPowerKw ?? 0),
+    });
+  }
+
+  function cancelEditVehicle() {
+    setEditingVehicleId(null);
+    setEditForm(EMPTY_VEHICLE);
+  }
+
+  const saveVehicle = (e, id) => {
+    e.preventDefault();
+    const name = editForm.name.trim();
+    const minPowerKw = Number(editForm.minPowerKw);
+
+    if (!name) {
+      setError('Please give your vehicle a name.');
+      return;
+    }
+    if (!editForm.connectorType) {
+      setError('Please choose a connector type.');
+      return;
+    }
+    if (!Number.isFinite(minPowerKw) || minPowerKw < 0 || minPowerKw > 1000) {
+      setError('Minimum power must be between 0 and 1000 kW.');
+      return;
+    }
+
+    const updates = {
+        name,
+        connectorType: editForm.connectorType,
+        minPowerKw,
+      };
+
+    return run(async () => {
+      const updated = await api.updateVehicle(id, updates);
+      setVehicles((prev) =>
+        prev.map((v) => (v.id === id ? (updated ? { ...v, ...updated } : { ...v, ...updates }) : v))
+      );
+      setEditingVehicleId(null);
+      setEditForm(EMPTY_VEHICLE);
     });
   };
 
@@ -183,28 +235,96 @@ export function ProfilePage({
               <ul className="profile-list">
                 {vehicles.map((v) => (
                   <li key={v.id}>
-                    <span className="vehicle-title">
-                      <strong>{v.name || 'Unnamed vehicle'}</strong>
-                      <span className="chip">{v.connectorType}</span>
-                      <span className="chip">{formatMinPower(v.minPowerKw)}</span>
-                    </span>
-                    <span className="profile-row">
-                      <button
-                        type="button"
-                        className="btn btn-primary btn-sm"
-                        onClick={() => onUseVehicle(v, profile.preferredPayment)}
-                      >
-                        Search with this
-                        {profile.preferredPayment ? ` + ${profile.preferredPayment}` : ''}
-                      </button>
-                      <button
-                        type="button"
-                        className="btn btn-secondary btn-sm"
-                        onClick={() => removeVehicle(v.id)}
-                      >
-                        Delete
-                      </button>
-                    </span>
+                    {editingVehicleId === v.id ? (
+                      <form className="vehicle-form" onSubmit={(e) => saveVehicle(e, v.id)}>
+                        <label className="field">
+                          Name
+                          <input
+                            required
+                            maxLength={100}
+                            value={editForm.name}
+                            onChange={(e) => setEditForm({ ...editForm, name: e.target.value })}
+                          />
+                        </label>
+                        <label className="field">
+                          Connector
+                          <select
+                            required
+                            value={editForm.connectorType}
+                            onChange={(e) => setEditForm({ ...editForm, connectorType: e.target.value })}
+                          >
+                            <option value="">Choose…</option>
+                            {editForm.connectorType && !connectors.includes(editForm.connectorType) && (
+                              <option value={editForm.connectorType}>{editForm.connectorType}</option>
+                            )}
+                            {connectors.map((c) => (
+                              <option key={c} value={c}>
+                                {c}
+                              </option>
+                            ))}
+                          </select>
+                        </label>
+                        <label className="field">
+                          Minimum power
+                          <span className="input-suffix">
+                            <input
+                              type="number"
+                              inputMode="decimal"
+                              min="0"
+                              max="1000"
+                              step="any"
+                              value={editForm.minPowerKw}
+                              onChange={(e) => setEditForm({ ...editForm, minPowerKw: e.target.value })}
+                            />
+                            <span>kW</span>
+                          </span>
+                        </label>
+                        <span className="profile-row">
+                          <button type="submit" className="btn btn-primary btn-sm">
+                            Save
+                          </button>
+                          <button
+                            type="button"
+                            className="btn btn-secondary btn-sm"
+                            onClick={cancelEditVehicle}
+                          >
+                            Cancel
+                          </button>
+                        </span>
+                      </form>
+                    ) : (
+                      <>
+                        <span className="vehicle-title">
+                          <strong>{v.name || 'Unnamed vehicle'}</strong>
+                          <span className="chip">{v.connectorType}</span>
+                          <span className="chip">{formatMinPower(v.minPowerKw)}</span>
+                        </span>
+                        <span className="profile-row">
+                          <button
+                            type="button"
+                            className="btn btn-primary btn-sm"
+                            onClick={() => onUseVehicle(v, profile.preferredPayment)}
+                          >
+                            Search with this
+                            {profile.preferredPayment ? ` + ${profile.preferredPayment}` : ''}
+                          </button>
+                          <button
+                            type="button"
+                            className="btn btn-secondary btn-sm"
+                            onClick={() => startEditVehicle(v)}
+                          >
+                            Edit
+                          </button>
+                          <button
+                            type="button"
+                            className="btn btn-secondary btn-sm"
+                            onClick={() => removeVehicle(v.id)}
+                          >
+                            Delete
+                          </button>
+                        </span>
+                      </>
+                    )}
                   </li>
                 ))}
               </ul>
@@ -216,7 +336,7 @@ export function ProfilePage({
                 <input
                   required
                   maxLength={100}
-                  placeholder="e.g. Polestar 2"
+                  placeholder="Enter the name of your vehicle"
                   value={vehicleForm.name}
                   onChange={(e) => setVehicleForm({ ...vehicleForm, name: e.target.value })}
                 />
@@ -270,18 +390,30 @@ export function ProfilePage({
               </p>
             ) : (
               <ul className="profile-list">
-                {favourites.favourites.map((f) => (
-                  <li key={f.id}>
-                    <span>{f.chargerId}</span>
-                    <button
-                      type="button"
-                      className="btn btn-secondary btn-sm"
-                      onClick={() => favourites.toggle(f.chargerId)}
-                    >
-                      Remove
-                    </button>
-                  </li>
-                ))}
+                {favourites.favourites.map((f) => {
+                  const station = stationsById[f.chargerId];
+                  const location = station
+                    ? [station.street, station.city].filter(Boolean).join(', ')
+                    : '';
+
+                  return (
+                    <li key={f.id}>
+                      <div>
+                        <strong>{station?.name || f.chargerId}</strong>
+                        <div className="muted">
+                          {location ? `${location} · ${f.chargerId}` : f.chargerId}
+                        </div>
+                      </div>
+                      <button
+                        type="button"
+                        className="btn btn-secondary btn-sm"
+                        onClick={() => favourites.toggle(f.chargerId)}
+                      >
+                        Remove
+                      </button>
+                    </li>
+                  );
+                })}
               </ul>
             )}
           </section>

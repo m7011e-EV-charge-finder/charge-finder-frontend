@@ -37,7 +37,9 @@ export function createUserApi(getToken) {
     listVehicles: () => request('/me/vehicles').then((d) => d.vehicles),
     addVehicle: (vehicle) =>
       request('/me/vehicles', json('POST', vehicle)).then((d) => d.vehicle),
-    deleteVehicle: (id) => request(`/me/vehicles/${id}`, { method: 'DELETE' }),
+    updateVehicle: (id, updates) =>
+      request(`/me/vehicles/${encodeURIComponent(id)}`, json('PATCH', updates)).then((d) => d.vehicle),
+    deleteVehicle: (id) => request(`/me/vehicles/${encodeURIComponent(id)}`, { method: 'DELETE' }),
 
     listFavourites: () => request('/me/favourites').then((d) => d.favourites),
     addFavourite: (chargerId) =>
