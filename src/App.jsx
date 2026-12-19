@@ -6,12 +6,16 @@ import { reverseGeocodeCity } from './chargers/geocode.js';
 import { SearchControls } from './chargers/SearchControls.jsx';
 import { ChargerCard } from './chargers/ChargerCard.jsx';
 import { ChargerMap } from './chargers/ChargerMap.jsx';
+import { ProfilePage } from './users/ProfilePage.jsx';
+import { PreferencesBar } from './users/PreferencesBar.jsx';
+import { useFavourites, getChargerId } from './users/useFavourites.js';
 
 const PAGE_SIZE = 24;
 
 export default function App() {
   const { initialized, authenticated, user, login, logout } = useAuth();
 
+  const [view, setView] = useState('search'); // 'search' | 'profile'
   const [city, setCity] = useState('');
   const [connector, setConnector] = useState('');
   const [minPower, setMinPower] = useState(0);
@@ -23,6 +27,8 @@ export default function App() {
   const [companyOnly, setCompanyOnly] = useState(false);
 
   const { cities, connectors, paymentMethods } = useChargerFacets();
+  const favourites = useFavourites();
+  const showProfile = view === 'profile' && authenticated;
 
   const [selectedStation, setSelectedStation] = useState(null);
   const [locating, setLocating] = useState(false);
@@ -81,6 +87,23 @@ export default function App() {
     );
   }
 
+  // Apply a saved vehicle and/or preferred payment method as search filters.
+  function applyPreferences(vehicle, preferredPayment) {
+    updateSearch(() => {
+      if (vehicle) {
+        setConnector(vehicle.connectorType);
+        setMinPower(vehicle.minPowerKw);
+      }
+      if (preferredPayment) setPayment(preferredPayment);
+    });
+    setView('search');
+  }
+
+  function handleToggleFavourite(station) {
+    const chargerId = getChargerId(station);
+    if (chargerId) favourites.toggle(chargerId);
+  }
+
   function handleSelectOnMap(station) {
     setSelectedStation(station);
   }
@@ -101,6 +124,13 @@ export default function App() {
             <span className="muted">Checking session...</span>
           ) : authenticated ? (
             <>
+              <button
+                type="button"
+                className="btn btn-secondary"
+                onClick={() => setView(showProfile ? 'search' : 'profile')}
+              >
+                {showProfile ? 'Search' : 'My profile'}
+              </button>
               <span className="user-badge">{user?.username}</span>
               <button type="button" className="btn btn-secondary" onClick={logout}>
                 Sign out
@@ -114,7 +144,22 @@ export default function App() {
         </div>
       </header>
 
-      <main className="main-content">
+      {showProfile && (
+        <main className="main-content">
+          <ProfilePage
+            connectors={connectors}
+            paymentMethods={paymentMethods}
+            favourites={favourites}
+            onBack={() => setView('search')}
+            onUseVehicle={applyPreferences}
+          />
+        </main>
+      )}
+
+      {/* kept mounted (just hidden) so search state survives a visit to the profile */}
+      <main className="main-content" style={showProfile ? { display: 'none' } : undefined}>
+        {authenticated && !showProfile && <PreferencesBar onApply={applyPreferences} />}
+
         <SearchControls
           city={city}
           onCitySubmit={(val) => updateSearch(() => setCity(val))}
@@ -148,6 +193,7 @@ export default function App() {
         />
 
         {geoError && <p className="status-banner error">{geoError}</p>}
+        {favourites.error && <p className="status-banner error">{favourites.error}</p>}
         {error && <p className="status-banner error">{error}</p>}
 
         {selectedStation && (
@@ -210,6 +256,10 @@ export default function App() {
                       station={station}
                       isSelected={selectedStation?.id === station.id}
                       onSelectOnMap={handleSelectOnMap}
+                      isFavourite={favourites.ids.has(getChargerId(station))}
+                      onToggleFavourite={
+                        favourites.enabled && getChargerId(station) ? handleToggleFavourite : undefined
+                      }
                     />
                   ))}
                 </div>

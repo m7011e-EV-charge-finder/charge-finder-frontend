@@ -1,4 +1,4 @@
-export function ChargerCard({ station, isSelected, onSelectOnMap }) {
+export function ChargerCard({ station, isSelected, onSelectOnMap, isFavourite, onToggleFavourite }) {
   const coords = station.location?.coordinates;
   const hasCoords =
     Array.isArray(coords) &&
@@ -17,9 +17,22 @@ export function ChargerCard({ station, isSelected, onSelectOnMap }) {
           <h3>{station.name}</h3>
           <p className="card-subtitle">{addressLine || 'Address unavailable'}</p>
         </div>
-        {station.maxPowerKw > 0 && (
-          <span className="power-badge">{station.maxPowerKw} kW</span>
-        )}
+        <div className="profile-row">
+          {station.maxPowerKw > 0 && (
+            <span className="power-badge">{station.maxPowerKw} kW</span>
+          )}
+          {onToggleFavourite && (
+            <button
+              type="button"
+              className={`fav-btn ${isFavourite ? 'active' : ''}`}
+              onClick={() => onToggleFavourite(station)}
+              aria-pressed={isFavourite}
+              aria-label={isFavourite ? 'Remove from favourites' : 'Add to favourites'}
+            >
+              {isFavourite ? '\u2605' : '\u2606'}
+            </button>
+          )}
+        </div>
       </div>
 
       <p className="card-meta">
