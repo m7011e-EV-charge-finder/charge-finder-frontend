@@ -29,6 +29,8 @@ export function createUserApi(getToken) {
 
   return {
     getMe: () => request('/me').then((d) => d.user),
+    // Deletes profile, payment preference, vehicles and favourites (not the Keycloak login).
+    deleteMyData: () => request('/me', { method: 'DELETE' }),
     setPreferredPayment: (preferredPayment) =>
       request('/me', json('PATCH', { preferredPayment })).then((d) => d.user),
 

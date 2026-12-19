@@ -54,5 +54,7 @@ export function useFavourites() {
     [api, ids]
   );
 
-  return { favourites, ids, toggle, error, enabled: authenticated };
+  const reset = useCallback(() => setFavourites([]), []);
+
+  return { favourites, ids, toggle, reset, error, enabled: authenticated };
 }

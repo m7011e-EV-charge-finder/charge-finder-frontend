@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useUserApi } from './useUserApi.js';
+import { vehicleLabel } from './format.js';
 import './profile.css';
 
 // One-click search from the search page: picks a saved vehicle and combines it
@@ -53,8 +54,7 @@ export function PreferencesBar({ onApply }) {
             <option value="">No vehicle</option>
             {vehicles.map((v) => (
               <option key={v.id} value={v.id}>
-                {v.name || 'Unnamed vehicle'} ({v.connectorType}
-                {v.minPowerKw > 0 ? `, ${v.minPowerKw}+ kW` : ''})
+                {vehicleLabel(v)}
               </option>
             ))}
           </select>

@@ -48,6 +48,23 @@ export function AuthProvider({ children }) {
     keycloak.logout({ redirectUri: globalThis.location.origin });
   }, []);
 
+  // Keycloak "application-initiated actions": Keycloak shows the relevant screen
+  // (re-authenticating the user first) and sends them back to the app afterwards.
+  const changePassword = useCallback(() => {
+    keycloak.login({ action: 'UPDATE_PASSWORD', redirectUri: globalThis.location.origin });
+  }, []);
+
+  // Keycloak's account console, where the user can edit email and personal info.
+  const manageAccount = useCallback(() => {
+    keycloak.accountManagement();
+  }, []);
+
+  // Needs the "Delete Account" required action enabled in the realm and the
+  // account/delete-account role on the user (see setup notes).
+  const deleteAccount = useCallback(() => {
+    keycloak.login({ action: 'delete_account', redirectUri: globalThis.location.origin });
+  }, []);
+
   const getToken = useCallback(async () => {
     if (!keycloak.authenticated) return null;
     await keycloak.updateToken(30);
@@ -55,8 +72,28 @@ export function AuthProvider({ children }) {
   }, []);
 
   const value = useMemo(
-    () => ({ initialized, authenticated, user, login, logout, getToken }),
-    [initialized, authenticated, user, login, logout, getToken]
+    () => ({
+      initialized,
+      authenticated,
+      user,
+      login,
+      logout,
+      getToken,
+      changePassword,
+      manageAccount,
+      deleteAccount,
+    }),
+    [
+      initialized,
+      authenticated,
+      user,
+      login,
+      logout,
+      getToken,
+      changePassword,
+      manageAccount,
+      deleteAccount,
+    ]
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
