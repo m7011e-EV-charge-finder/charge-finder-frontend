@@ -3,16 +3,30 @@ name: CI - Build and Push Frontend
 on:
   push:
     branches: ["main"]
-    paths-ignore:
-      - "**.md"
-      - "docs/**"
-      - ".gitignore"
+    paths:
+      - "src/**"
+      - "public/**"
+      - "index.html"
+      - "nginx.conf"
+      - "vite.config.js"
+      - "package.json"
+      - "package-lock.json"
+      - "Dockerfile"
+      - ".dockerignore"
+      - ".oxlintrc.json"
   pull_request:
     branches: ["main"]
-    paths-ignore:
-      - "**.md"
-      - "docs/**"
-      - ".gitignore"
+    paths:
+      - "src/**"
+      - "public/**"
+      - "index.html"
+      - "nginx.conf"
+      - "vite.config.js"
+      - "package.json"
+      - "package-lock.json"
+      - "Dockerfile"
+      - ".dockerignore"
+      - ".oxlintrc.json"
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
@@ -58,6 +72,7 @@ jobs:
           tags: |
             ghcr.io/m7011e-ev-charge-finder/charge-finder-frontend:${{ github.sha }}
             ghcr.io/m7011e-ev-charge-finder/charge-finder-frontend:latest
+
       - name: Generate infra app token
         if: github.event_name == 'push'
         id: app-token
@@ -91,13 +106,13 @@ jobs:
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add argocd/apps/frontend-app.yaml
           if ! git diff --cached --quiet; then
-           git commit -m "Deploy frontend ${{ github.sha }}"
-           git push -u origin "$BRANCH"
-           if gh pr list --base main --head "$BRANCH" --state open --json number --jq 'length' | grep -q '^0$'; then
-             gh pr create \
-               --base main \
-               --head "$BRANCH" \
-               --title "Deploy frontend ${{ github.sha }}" \
-               --body "Automated image tag update from \`charge-finder-frontend\` commit \`${{ github.sha }}\`."
-           fi
+            git commit -m "Deploy frontend ${{ github.sha }}"
+            git push -u origin "$BRANCH"
+            if gh pr list --base main --head "$BRANCH" --state open --json number --jq 'length' | grep -q '^0$'; then
+              gh pr create \
+                --base main \
+                --head "$BRANCH" \
+                --title "Deploy frontend ${{ github.sha }}" \
+                --body "Automated image tag update from \`charge-finder-frontend\` commit \`${{ github.sha }}\`."
+            fi
           fi
