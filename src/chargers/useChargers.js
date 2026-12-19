@@ -98,3 +98,41 @@ export function useChargers({ city, connector, minPower, minStalls, open24h, pay
     error: !hasCity || loading ? null : state.error,
   };
 }
+
+export function useChargersByIds(ids = []) {
+  const normalizedIds = [...new Set(ids.filter(Boolean))].sort();
+  const key = normalizedIds.join(',');
+  const [state, setState] = useState({ key: '', byId: {}, loading: false });
+
+  useEffect(() => {
+    if (!key) return;
+    const controller = new AbortController();
+
+    fetch(`/api/chargers?ids=${encodeURIComponent(key)}`, { signal: controller.signal })
+          .then((res) => {
+            if (!res.ok) {
+              throw new Error(`Request failed (${res.status})`);
+            }
+            return res.json();
+          })
+          .then((data) => {
+            const list = Array.isArray(data?.chargers) ? data.chargers : [];
+            const map = Object.fromEntries(list.map((station) => [station.id, station]));
+            setState({ key, byId: map, loading: false });
+          })
+          .catch((err) => {
+            if (err.name !== 'AbortError') {
+              console.warn('Could not hydrate favourite chargers:', err.message);
+              setState({ key, byId: {}, loading: false });
+            }
+          });
+
+    return () => controller.abort();
+  }, [key]);
+
+  if (!key) return { byId: {}, loading: false };
+  return {
+    byId: state.key === key ? state.byId : {},
+    loading: state.key !== key || state.loading,
+  };
+}

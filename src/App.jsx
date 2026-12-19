@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import './App.css';
 import { useAuth } from './auth/AuthContext.js';
-import { useChargers, useChargerFacets } from './chargers/useChargers.js';
+import { useChargers, useChargerFacets, useChargersByIds } from './chargers/useChargers.js';
 import { reverseGeocodeCity } from './chargers/geocode.js';
 import { SearchControls } from './chargers/SearchControls.jsx';
 import { ChargerCard } from './chargers/ChargerCard.jsx';
@@ -15,7 +15,7 @@ const PAGE_SIZE = 24;
 export default function App() {
   const { initialized, authenticated, user, login, logout } = useAuth();
 
-  const [view, setView] = useState('search'); // 'search' | 'profile'
+  const [view, setView] = useState('search'); // 'search' | 'favourites' | 'profile'
   const [city, setCity] = useState('');
   const [connector, setConnector] = useState('');
   const [minPower, setMinPower] = useState(0);
@@ -29,6 +29,13 @@ export default function App() {
   const { cities, connectors, paymentMethods } = useChargerFacets();
   const favourites = useFavourites();
   const showProfile = view === 'profile' && authenticated;
+  const showFavourites = view === 'favourites' && authenticated;
+  const isSearchView = !showProfile && !showFavourites;
+
+  const favouriteIds = favourites.favourites.map((f) => f.chargerId);
+  const { byId: stationsById, loading: loadingFavourites } = useChargersByIds(
+    authenticated ? favouriteIds : []
+  );
 
   const [selectedStation, setSelectedStation] = useState(null);
   const [locating, setLocating] = useState(false);
@@ -126,7 +133,14 @@ export default function App() {
             <>
               <button
                 type="button"
-                className="btn btn-secondary"
+                className={`btn ${showFavourites ? 'btn-active' : 'btn-secondary'}`}
+                onClick={() => setView(showFavourites ? 'search' : 'favourites')}
+              >
+                Favourites{favouriteIds.length > 0 ? ` (${favouriteIds.length})` : ''}
+              </button>
+              <button
+                type="button"
+                className={`btn ${showProfile ? 'btn-active' : 'btn-secondary'}`}
                 onClick={() => setView(showProfile ? 'search' : 'profile')}
               >
                 {showProfile ? 'Search' : 'My profile'}
@@ -150,15 +164,75 @@ export default function App() {
             connectors={connectors}
             paymentMethods={paymentMethods}
             favourites={favourites}
+            stationsById={stationsById}
             onBack={() => setView('search')}
             onUseVehicle={applyPreferences}
           />
         </main>
       )}
 
+      {showFavourites && (
+        <main className="main-content">
+          <div className="results-header">
+            <button type="button" className="btn btn-secondary btn-sm" onClick={() => setView('search')}>
+              &larr; Back to search
+            </button>
+            <h2>My favourites</h2>
+          </div>
+
+          {favourites.error && <p className="status-banner error">{favourites.error}</p>}
+
+          {loadingFavourites && favouriteIds.length > 0 ? (
+            <p className="muted">Loading favourite stations...</p>
+          ) : favouriteIds.length === 0 ? (
+            <p className="empty-state">
+              No favourites yet. Click the star on a charger in the search results.
+            </p>
+          ) : (
+            <div className="cards-grid">
+              {favouriteIds.map((id) => {
+                const station = stationsById[id];
+                if (!station) {
+                  return (
+                    <article key={id} className="charger-card">
+                      <div className="card-header">
+                        <div>
+                          <h3>{id}</h3>
+                          <p className="card-subtitle">Station details unavailable</p>
+                        </div>
+                        <button
+                          type="button"
+                          className="btn btn-secondary btn-sm"
+                          onClick={() => favourites.toggle(id)}
+                        >
+                          Remove
+                        </button>
+                      </div>
+                    </article>
+                  );
+                }
+
+                return (
+                  <ChargerCard
+                    key={station.id}
+                    station={station}
+                    isSelected={selectedStation?.id === station.id}
+                    onSelectOnMap={handleSelectOnMap}
+                    isFavourite={favourites.ids.has(getChargerId(station))}
+                    onToggleFavourite={
+                      favourites.enabled && getChargerId(station) ? handleToggleFavourite : undefined
+                    }
+                  />
+                );
+              })}
+            </div>
+          )}
+        </main>
+      )}
+
       {/* kept mounted (just hidden) so search state survives a visit to the profile */}
-      <main className="main-content" style={showProfile ? { display: 'none' } : undefined}>
-        {authenticated && !showProfile && <PreferencesBar onApply={applyPreferences} />}
+      <main className="main-content" style={!isSearchView ? { display: 'none' } : undefined}>
+        {authenticated && isSearchView && <PreferencesBar onApply={applyPreferences} />}
 
         <SearchControls
           city={city}
