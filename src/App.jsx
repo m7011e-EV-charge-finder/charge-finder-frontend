@@ -196,39 +196,6 @@ export default function App() {
         {favourites.error && <p className="status-banner error">{favourites.error}</p>}
         {error && <p className="status-banner error">{error}</p>}
 
-        {selectedStation && (
-          <div
-            className="map-modal-backdrop"
-            role="dialog"
-            aria-modal="true"
-            aria-label={`Map for ${selectedStation.name}`}
-            onClick={() => setSelectedStation(null)}
-          >
-            <div className="map-modal" onClick={(e) => e.stopPropagation()}>
-              <div className="map-modal-header">
-                <div>
-                  <h3>{selectedStation.name}</h3>
-                  <p className="card-subtitle">
-                    {[selectedStation.street, selectedStation.zipcode, selectedStation.city]
-                      .filter(Boolean)
-                      .join(', ')}
-                  </p>
-                </div>
-                <button
-                  type="button"
-                  className="map-close-btn"
-                  onClick={() => setSelectedStation(null)}
-                  aria-label="Close map"
-                >
-                  &times;
-                </button>
-              </div>
-
-              <ChargerMap chargers={[selectedStation]} selectedStation={selectedStation} />
-            </div>
-          </div>
-        )}
-
         <section aria-live="polite">
           {!city.trim() ? (
             <p className="empty-state">
@@ -292,6 +259,40 @@ export default function App() {
           )}
         </section>
       </main>
+
+      {selectedStation && (
+        <div
+          className="map-modal-backdrop"
+          role="dialog"
+          aria-modal="true"
+          aria-label={`Map for ${selectedStation.name}`}
+          onClick={() => setSelectedStation(null)}
+        >
+          <div className="map-modal" onClick={(e) => e.stopPropagation()}>
+            <div className="map-modal-header">
+              <div>
+                <h3>{selectedStation.name}</h3>
+                <p className="card-subtitle">
+                  {[selectedStation.street, selectedStation.zipcode, selectedStation.city]
+                    .filter(Boolean)
+                    .join(', ')}
+                </p>
+              </div>
+              <button
+                type="button"
+                className="map-close-btn"
+                onClick={() => setSelectedStation(null)}
+                aria-label="Close map"
+              >
+                &times;
+              </button>
+            </div>
+
+            <ChargerMap chargers={[selectedStation]} selectedStation={selectedStation} />
+          </div>
+        </div>
+      )}
+
     </div>
   );
 }

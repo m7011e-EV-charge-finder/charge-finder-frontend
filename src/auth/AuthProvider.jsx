@@ -67,8 +67,14 @@ export function AuthProvider({ children }) {
 
   const getToken = useCallback(async () => {
     if (!keycloak.authenticated) return null;
-    await keycloak.updateToken(30);
-    return keycloak.token;
+    try{
+      await keycloak.updateToken(30);
+      return keycloak.token;
+    } catch {
+      setAuthenticated(false);
+      setUser(null);
+      throw new Error("Session expired. Please sign in again.")
+    }
   }, []);
 
   const value = useMemo(
