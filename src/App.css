@@ -369,3 +369,26 @@
 .tag-muted {
   opacity: 0.85;
 }
+
+.live-badge {
+  display: inline-block;
+  font-size: 12px;
+  font-weight: 600;
+  padding: 2px 8px;
+  border-radius: 999px;
+}
+
+.live-available {
+  background: rgba(22, 163, 74, 0.15);
+  color: #16a34a;
+}
+
+.live-full {
+  background: rgba(220, 38, 38, 0.15);
+  color: #ef4444;
+}
+
+.live-unknown {
+  background: var(--code-bg);
+  color: var(--text);
+}

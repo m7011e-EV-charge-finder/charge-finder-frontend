@@ -14,6 +14,13 @@ const STALL_LEVELS = [
   { label: '8+', value: 8 },
 ];
 
+const AVAILABLE_LEVELS = [
+  { label: 'Any', value: 0 },
+  { label: '1+', value: 1 },
+  { label: '2+', value: 2 },
+  { label: '4+', value: 4 },
+];
+
 export function SearchControls({
   city,
   onCitySubmit,
@@ -26,6 +33,8 @@ export function SearchControls({
   onMinPowerChange,
   minStalls,
   onMinStallsChange,
+  minAvailable,
+  onMinAvailableChange,
   open24h,
   onOpen24hChange,
   payment,
@@ -250,6 +259,22 @@ export function SearchControls({
               >
                 Company chargers only
               </button>
+            </div>
+          </div>
+
+          <div className="filter-group">
+            <span className="filter-label">Available Now</span>
+            <div className="pill-group" role="group" aria-label="Minimum available stalls">
+              {AVAILABLE_LEVELS.map((opt) => (
+                <button
+                  key={opt.value}
+                  type="button"
+                  className={`pill ${minAvailable === opt.value ? 'active' : ''}`}
+                  onClick={() => onMinAvailableChange(opt.value)}
+                >
+                  {opt.label}
+                </button>
+              ))}
             </div>
           </div>
 
