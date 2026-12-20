@@ -1,4 +1,4 @@
-export function ChargerCard({ station, isSelected, onSelectOnMap, isFavourite, onToggleFavourite }) {
+export function ChargerCard({ station, availability, isSelected, onSelectOnMap, isFavourite, onToggleFavourite }) {
   const coords = station.location?.coordinates;
   const hasCoords =
     Array.isArray(coords) &&
@@ -9,6 +9,12 @@ export function ChargerCard({ station, isSelected, onSelectOnMap, isFavourite, o
   const addressLine = [station.street, station.zipcode, station.city]
     .filter(Boolean)
     .join(', ');
+
+  const liveBadge = !availability
+    ? { text: 'No live data', className: 'live-unknown' }
+    : availability.available > 0
+      ? { text: `${availability.available} available now`, className: 'live-available' }
+      : { text: '0 available now', className: 'live-full' };
 
   return (
     <article className={`charger-card ${isSelected ? 'selected' : ''}`}>
@@ -36,12 +42,13 @@ export function ChargerCard({ station, isSelected, onSelectOnMap, isFavourite, o
       </div>
 
       <p className="card-meta">
-        Charging points: <strong>{station.numberOfPoints || 'Unknown'}</strong>
+        <span className={`live-badge ${liveBadge.className}`}>{liveBadge.text}</span>
+        {' · '}
+        Total points: <strong>{station.numberOfPoints || 'Unknown'}</strong>
         {station.open24h === true && ' · Open 24/7'}
         {station.open24h === false && ' · Limited hours'}
         {station.isCompanyOnly && ' · Company only'}
       </p>
-
       {(station.connectors?.length > 0 || station.paymentMethods?.length > 0) && (
         <div className="connector-tags">
           {station.connectors?.map((conn) => (

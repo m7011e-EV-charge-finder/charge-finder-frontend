@@ -1,7 +1,8 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import './App.css';
 import { useAuth } from './auth/AuthContext.js';
 import { useChargers, useChargerFacets, useChargersByIds } from './chargers/useChargers.js';
+import { useLiveAvailability } from './chargers/useLiveAvailability.js';
 import { reverseGeocodeCity } from './chargers/geocode.js';
 import { SearchControls } from './chargers/SearchControls.jsx';
 import { ChargerCard } from './chargers/ChargerCard.jsx';
@@ -22,6 +23,7 @@ export default function App() {
   const [offset, setOffset] = useState(0);
 
   const [minStalls, setMinStalls] = useState(0);
+  const [minAvailable, setMinAvailable] = useState(0);
   const [open24h, setOpen24h] = useState(false);
   const [payment, setPayment] = useState('');
   const [companyOnly, setCompanyOnly] = useState(false);
@@ -52,6 +54,19 @@ export default function App() {
     limit: PAGE_SIZE,
     offset,
   });
+
+  const liveIds = useMemo(() => {
+    const ids = chargers.map((s) => s.id);
+    if (authenticated) ids.push(...favouriteIds);
+    return ids;
+  }, [chargers, authenticated, favouriteIds]);
+
+  const { availabilityById } = useLiveAvailability(liveIds);
+
+  const visibleChargers =
+    minAvailable > 0
+      ? chargers.filter((s) => (availabilityById[s.id]?.available ?? 0) >= minAvailable)
+      : chargers;
 
   function updateSearch(fn) {
     fn();
@@ -216,6 +231,7 @@ export default function App() {
                   <ChargerCard
                     key={station.id}
                     station={station}
+                    availability={availabilityById[station.id]}
                     isSelected={selectedStation?.id === station.id}
                     onSelectOnMap={handleSelectOnMap}
                     isFavourite={favourites.ids.has(getChargerId(station))}
@@ -246,6 +262,8 @@ export default function App() {
           onMinPowerChange={(val) => updateSearch(() => setMinPower(val))}
           minStalls={minStalls}
           onMinStallsChange={(val) => updateSearch(() => setMinStalls(val))}
+          minAvailable={minAvailable}
+          onMinAvailableChange={(val) => updateSearch(() => setMinAvailable(val))}
           open24h={open24h}
           onOpen24hChange={(val) => updateSearch(() => setOpen24h(val))}
           payment={payment}
@@ -257,6 +275,7 @@ export default function App() {
               setConnector('');
               setMinPower(0);
               setMinStalls(0);
+              setMinAvailable(0);
               setOpen24h(false);
               setPayment('');
               setCompanyOnly(false);
@@ -276,31 +295,47 @@ export default function App() {
               Enter a city or click <strong>Find me</strong> to search for charging stations.
             </p>
           ) : (
-            <>
+          <>
               <div className="results-header">
                 <h2>
                   {loading
                     ? 'Loading stations...'
-                    : `${total} station${total === 1 ? '' : 's'} in ${city.trim()}`}
+                    : minAvailable > 0
+                      ? `${visibleChargers.length} with ${minAvailable}+ available on this page (${total} total in ${city.trim()})`
+                      : `${total} station${total === 1 ? '' : 's'} in ${city.trim()}`}
                 </h2>
               </div>
 
-              {!loading && chargers.length === 0 ? (
-                <p className="empty-state">
-                  No charging stations matched your search. Try another city or reset filters.
-                </p>
+              {!loading && visibleChargers.length === 0 ? (
+                <div className="empty-state">
+                  <p>
+                    {minAvailable > 0
+                      ? `No stations on this page have ${minAvailable}+ available right now (stations without recent live updates are treated as 0).`
+                      : 'No charging stations matched your search. Try another city or reset filters.'}
+                  </p>
+                  {minAvailable > 0 && (
+                    <button
+                      type="button"
+                      className="btn btn-secondary btn-sm"
+                      onClick={() => updateSearch(() => setMinAvailable(0))}
+                    >
+                      Clear Available Now filter
+                    </button>
+                  )}
+                </div>
               ) : (
                 <div className="cards-grid">
-                  {chargers.map((station) => (
+                  {visibleChargers.map((station) => (
                     <ChargerCard
-                      key={station.id}
-                      station={station}
-                      isSelected={selectedStation?.id === station.id}
-                      onSelectOnMap={handleSelectOnMap}
-                      isFavourite={favourites.ids.has(getChargerId(station))}
-                      onToggleFavourite={
-                        favourites.enabled && getChargerId(station) ? handleToggleFavourite : undefined
-                      }
+                    key={station.id}
+                    station={station}
+                    availability={availabilityById[station.id]}
+                    isSelected={selectedStation?.id === station.id}
+                    onSelectOnMap={handleSelectOnMap}
+                    isFavourite={favourites.ids.has(getChargerId(station))}
+                    onToggleFavourite={
+                      favourites.enabled && getChargerId(station) ? handleToggleFavourite : undefined
+                    }
                     />
                   ))}
                 </div>
