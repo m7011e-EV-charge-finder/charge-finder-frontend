@@ -167,6 +167,7 @@ export function ProfilePage({
       deleteAccount(); // redirects to Keycloak
     } catch (err) {
       setError(err.message);
+    } finally {
       setBusy(false);
     }
   }
@@ -183,7 +184,7 @@ export function ProfilePage({
       </div>
 
       {error && <p className="status-banner error">{error}</p>}
-      {notice && <p className="status-banner">{notice}</p>}
+      {notice && <p className="status-banner" role="status" aria-live="polite">{notice}</p>}
 
       <section className="profile-section">
         <h2>Account</h2>

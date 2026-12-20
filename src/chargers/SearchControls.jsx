@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
 const POWER_LEVELS = [
   { label: 'Any kW', value: 0 },
@@ -50,6 +50,14 @@ export function SearchControls({
   const [openSuggestions, setOpenSuggestions] = useState(false);
   const [filtersOpen, setFiltersOpen] = useState(false);
 
+  const blurTimeoutRef = useRef(null);
+
+  useEffect(() => {
+    return () => {
+      if (blurTimeoutRef.current) clearTimeout(blurTimeoutRef.current);
+    };
+  }, []);
+
   const query = isEditingQuery ? draftQuery : city;
 
   const normalizedQuery = query.trim().toLowerCase();
@@ -68,6 +76,7 @@ export function SearchControls({
     (connector ? 1 : 0) +
     (minPower > 0 ? 1 : 0) +
     (minStalls > 0 ? 1 : 0) +
+    (minAvailable > 0 ? 1 : 0) +
     (open24h ? 1 : 0) +
     (payment ? 1 : 0) +
     (companyOnly ? 1 : 0);
@@ -113,7 +122,7 @@ export function SearchControls({
               setOpenSuggestions(true);
             }}
             onBlur={() => {
-              setTimeout(() => setOpenSuggestions(false), 150);
+              blurTimeoutRef.current = setTimeout(() => setOpenSuggestions(false), 150);
             }}
             aria-label="Search by city"
             aria-autocomplete="list"
@@ -126,7 +135,11 @@ export function SearchControls({
                   <button
                     type="button"
                     className="suggestion-item"
-                    onMouseDown={() => submitCity(item)}
+                    onMouseDown={(e) => {
+                      e.preventDefault();
+                      if (blurTimeoutRef.current) clearTimeout(blurTimeoutRef.current);
+                      submitCity(item);
+                    }}
                   >
                     {item}
                   </button>
